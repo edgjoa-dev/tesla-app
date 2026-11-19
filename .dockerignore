@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+coverage
+playwright-report
+test-results
+
+.env
+.env.*
+!.env.example
+
+npm-debug.log
+Dockerfile*
+docker-compose*
+compose.yaml
+Jenkinsfile
