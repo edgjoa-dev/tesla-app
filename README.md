@@ -84,6 +84,37 @@ El `Jenkinsfile` ejecuta: Checkout → `npm i` → `npm run lint` → `npm run b
 
 > Nota: el proyecto usa npm (`package-lock.json`), aunque la imagen de Jenkins instala `pnpm`. El pipeline ejecuta `npm i`, por lo que debe mantenerse npm para no mezclar gestores de paquetes.
 
+## Flujo de ramas e Integración Continua
+
+### Estrategia de ramas
+
+- `main`: rama principal de producción. Solo recibe los cambios desde `develop`.
+- `develop`: rama de integración. **Todo Pull Request debe tener `develop` como destino**.
+- `feature/***`: rama de trabajo de cada desarrollador. Se crea desde `develop` y se elimina automáticamente tras fusionar el PR.
+
+### Workflow de GitHub Actions
+
+`.github/workflows/ci.yml` se ejecuta en cada `pull_request` hacia `develop` (apertura, nuevos commits, reapertura y cambio de draft a ready). Solo procesa PRs cuyo prefijo de rama origen sea `feature/` y que no estén en borrador.
+
+El job `ci` instala dependencias con `npm ci` y ejecuta, en orden:
+
+1. `npm run lint`
+2. `npx tsc --noEmit`
+3. `npm run test:coverage`
+4. `npm run build`
+
+Si todo pasa, el job `auto-merge` llama a `gh pr merge --auto --squash --delete-branch`. El PR queda marcado para fusionarse por squash en cuanto se cumplan las protecciones de `develop`, y su rama `feature/***` se elimina al fusionarse. Los PRs desde forks no se fusionan automáticamente.
+
+### Configuración del repositorio (una sola vez, por un administrador)
+
+Estas opciones viven en GitHub y no se versionan en el repositorio:
+
+1. **Settings → General → Pull Requests**: activar **Allow auto-merge** y **Automatically delete head branches**.
+2. **Settings → Rules/Rulesets → develop**: exigir Pull Request y exigir que el check `Calidad` (job `ci` del workflow `CI`) esté en verde antes de fusionar; bloquear force-push y borrado de la rama.
+3. Opcionalmente, proteger `main` para aceptar cambios solo desde `develop`.
+
+Con esto, un desarrollador solo necesita abrir su PR de `feature/***` a `develop`: el workflow valida el código y, si todo está correcto, el PR se fusiona y la rama se borra sin intervención manual.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
