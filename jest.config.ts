@@ -24,3 +24,5 @@ const config: Config = {
         '!src/**/*.test.{ts,tsx}',
     ],
 }
+
+export default createJestConfig(config)
