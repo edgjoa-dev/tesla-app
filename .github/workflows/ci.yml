@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - develop
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Calidad
+    # GitHub solo filtra por rama base; el prefijo de la rama origen se valida aquí.
+    if: startsWith(github.head_ref, 'feature/') && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Comprobación de tipos
+        run: npx tsc --noEmit
+
+      - name: Pruebas y cobertura
+        run: npm run test:coverage
+
+      - name: Build
+        run: npm run build
+
+  auto-merge:
+    name: Automerge a develop
+    needs: ci
+    if: >-
+      startsWith(github.head_ref, 'feature/') &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+    steps:
+      - name: Habilitar auto-merge y eliminar la rama feature
+        run: gh pr merge "$PR_URL" --auto --squash --delete-branch
