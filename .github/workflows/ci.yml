@@ -21,7 +21,9 @@ jobs:
   ci:
     name: Calidad
     # GitHub solo filtra por rama base; el prefijo de la rama origen se valida aquí.
-    if: startsWith(github.head_ref, 'feature/') && !github.event.pull_request.draft
+    if: >-
+      (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/')) &&
+      !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -52,7 +54,7 @@ jobs:
     name: Automerge a develop
     needs: ci
     if: >-
-      startsWith(github.head_ref, 'feature/') &&
+      (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/')) &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
@@ -63,5 +65,5 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PR_URL: ${{ github.event.pull_request.html_url }}
     steps:
-      - name: Habilitar auto-merge y eliminar la rama feature
+      - name: Habilitar auto-merge y eliminar la rama origen
         run: gh pr merge "$PR_URL" --auto --squash --delete-branch
